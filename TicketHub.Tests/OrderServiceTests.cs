@@ -13,9 +13,12 @@ public class OrderServiceTests : IAsyncLifetime
     private class FakeRegistry : ITicketRegistry
     {
         public bool Broken { get; set; }
+        public HashSet<string> Used { get; } = [];
 
         public Task RegisterAsync(Order order, Event ev) =>
             Broken ? throw new InvalidOperationException("DynamoDB nie działa") : Task.CompletedTask;
+
+        public Task<bool> IsUsedAsync(string orderNumber) => Task.FromResult(Used.Contains(orderNumber));
     }
 
     private const int Seats = 3;
@@ -63,6 +66,25 @@ public class OrderServiceTests : IAsyncLifetime
         var order = await _service.BuyAsync(_eventId, "ola@example.com");
         Assert.NotEmpty(order.Number);
         await AssertStateAsync(available: Seats - 1, sold: 1);
+    }
+
+    [Fact]
+    public async Task Sprawdzenie_biletu_pokazuje_wydarzenie_i_nie_zuzywa_biletu()
+    {
+        var order = await _service.BuyAsync(_eventId, "ola@example.com");
+        Assert.Matches("^TH-[2-9A-Z]{5}-[2-9A-Z]{5}$", order.Number);
+
+        // Wpisany małymi literami i ze spacją też ma działać, i to wiele razy.
+        for (var i = 0; i < 2; i++)
+        {
+            var ticket = await _service.FindTicketAsync($" {order.Number.ToLowerInvariant()} ");
+            Assert.Equal("Koncert", ticket!.EventName);
+            Assert.False(ticket.Used);
+        }
+
+        _registry.Used.Add(order.Number);
+        Assert.True((await _service.FindTicketAsync(order.Number))!.Used);
+        Assert.Null(await _service.FindTicketAsync("TH-AAAAA-AAAAA"));
     }
 
     [Fact]

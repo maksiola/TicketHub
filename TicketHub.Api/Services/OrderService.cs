@@ -8,6 +8,9 @@ public class EventNotFoundException : Exception;
 
 public class SoldOutException : Exception;
 
+/// <summary>To, co kupujący widzi w zakładce „Sprawdź bilet”. Celowo bez adresu e-mail.</summary>
+public record TicketInfo(string OrderNumber, string EventName, DateTime StartsAt, string Place, bool Used);
+
 /// <summary>Najważniejsza klasa: zakup biletu od początku do końca.</summary>
 public class OrderService(
     DatabaseConfig database,
@@ -37,5 +40,23 @@ public class OrderService(
 
         await transaction.CommitAsync();
         return order;
+    }
+
+    /// <summary>Szuka biletu po kodzie. Null = nie ma takiego biletu.</summary>
+    /// <remarks>
+    /// Tylko odczyt: kupujący może sprawdzać bilet dowolnie wiele razy. Jako użyty
+    /// oznacza go dopiero Lambda (TicketCheckHandler) przy wejściu.
+    /// </remarks>
+    public async Task<TicketInfo?> FindTicketAsync(string code)
+    {
+        // Główna baza, nie replika: bilet ma być widoczny od razu po zakupie.
+        await using var db = database.Primary();
+
+        var order = await orders.FindAsync(db, TicketCode.Normalize(code));
+        if (order is null) return null;
+
+        var ev = await events.FindAsync(db, order.EventId);
+        var used = await registry.IsUsedAsync(order.Number);
+        return new TicketInfo(order.Number, ev!.Name, ev.StartsAt, ev.Place, used);
     }
 }

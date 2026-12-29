@@ -38,7 +38,9 @@ public class TicketCheckHandler(IAmazonDynamoDB dynamoDb, string tableName)
         if (check is null || string.IsNullOrWhiteSpace(check.OrderNumber))
             return Response(400, "Podaj orderNumber i eventId");
 
-        var key = new Dictionary<string, AttributeValue> { ["order_number"] = new() { S = check.OrderNumber } };
+        // Obsługa może wpisać kod małymi literami albo ze spacją na końcu.
+        var code = check.OrderNumber.Trim().ToUpperInvariant();
+        var key = new Dictionary<string, AttributeValue> { ["order_number"] = new() { S = code } };
         var eventId = check.EventId.ToString();
 
         if (await MarkUsedAsync(key, eventId))

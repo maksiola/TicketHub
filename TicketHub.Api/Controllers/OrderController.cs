@@ -15,11 +15,19 @@ public class OrderRequest
 
 public record OrderResponse(string OrderNumber);
 
-/// <summary>Przyjmuje zakup i zamienia wynik na odpowiedź HTTP. Logika jest w OrderService.</summary>
+/// <summary>Zakup i sprawdzenie biletu. Zamienia wynik na odpowiedź HTTP, a logika jest w OrderService.</summary>
 [ApiController]
 [Route("orders")]
 public class OrderController(OrderService orderService) : ControllerBase
 {
+    /// <summary>Zakładka „Sprawdź bilet”.</summary>
+    [HttpGet("{code}")]
+    public async Task<ActionResult<TicketInfo>> Get(string code)
+    {
+        var ticket = await orderService.FindTicketAsync(code);
+        return ticket is null ? NotFound(new { message = "Nie ma takiego biletu" }) : ticket;
+    }
+
     [HttpPost]
     public async Task<ActionResult<OrderResponse>> Buy(OrderRequest request)
     {

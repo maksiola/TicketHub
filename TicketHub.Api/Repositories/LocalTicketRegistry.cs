@@ -10,4 +10,7 @@ public class LocalTicketRegistry(ILogger<LocalTicketRegistry> logger) : ITicketR
         logger.LogInformation("[lokalnie] bilet {Number} na: {Event}", order.Number, ev.Name);
         return Task.CompletedTask;
     }
+
+    // Lokalnie nie ma Lambdy przy wejściu, więc żaden bilet nie jest użyty.
+    public Task<bool> IsUsedAsync(string orderNumber) => Task.FromResult(false);
 }

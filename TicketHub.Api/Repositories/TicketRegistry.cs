@@ -23,4 +23,16 @@ public class TicketRegistry(IAmazonDynamoDB dynamoDb, string tableName) : ITicke
                 ["event_name"] = new() { S = ev.Name }
             }
         });
+
+    public async Task<bool> IsUsedAsync(string orderNumber)
+    {
+        var response = await dynamoDb.GetItemAsync(new GetItemRequest
+        {
+            TableName = tableName,
+            Key = new Dictionary<string, AttributeValue> { ["order_number"] = new() { S = orderNumber } },
+            ConsistentRead = true
+        });
+        // Pole used_at dopisuje Lambda przy wejściu.
+        return response.Item is not null && response.Item.ContainsKey("used_at");
+    }
 }

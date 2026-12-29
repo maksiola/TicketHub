@@ -45,6 +45,22 @@ frontend -> ALB -> OrderController -> OrderService
 wejście: API Gateway -> TicketCheckHandler -> DynamoDB
 ```
 
+## Kupujący (bez logowania)
+
+| Zapytanie | Co robi |
+|---|---|
+| `GET /events` | lista wydarzeń |
+| `POST /orders` | rezerwacja: `{"eventId": 1, "email": "..."}`, zwraca kod biletu |
+| `GET /orders/{kod}` | zakładka „Sprawdź bilet”: wydarzenie, data, miejsce, czy użyty |
+
+Nie ma kont użytkowników. Kupujący podaje e-mail, a dostaje kod, np. `TH-7K4MP-92QXA`.
+Wiadomość do kupującego jest na niby: komunikat pokazuje tylko frontend.
+
+Bilet sprawdza się na dwa sposoby:
+
+- `GET /orders/{kod}` (API): dla kupującego, tylko odczyt, można sprawdzać wiele razy.
+- `POST /check` (Lambda): dla obsługi przy wejściu, **oznacza bilet jako użyty**.
+
 ## Panel administratora
 
 | Zapytanie | Co robi |
@@ -92,7 +108,7 @@ Lambdy (jeden projekt, dwie funkcje):
 
 | Kto | Uprawnienia w roli IAM |
 |---|---|
-| EC2 | `dynamodb:PutItem` |
+| EC2 | `dynamodb:PutItem`, `dynamodb:GetItem` |
 | Lambda: bilet | `dynamodb:UpdateItem`, `dynamodb:GetItem` |
 | Lambda: e-mail | odczyt streamu tabeli, `sns:Publish` |
 

@@ -16,6 +16,9 @@ public class OrderRepository
         await db.SaveChangesAsync(); // wysyła INSERT; zatwierdza dopiero transakcja w OrderService
     }
 
+    public Task<Order?> FindAsync(TicketHubDbContext db, string number) =>
+        db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Number == number);
+
     public Task<int> CountForEventAsync(TicketHubDbContext db, int eventId) =>
         db.Orders.CountAsync(o => o.EventId == eventId);
 
