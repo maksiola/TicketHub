@@ -40,7 +40,11 @@ public class OrderServiceTests : IAsyncLifetime
     {
         await using var db = _database.Primary();
         await db.Database.EnsureCreatedAsync();
-        var ev = new Event { Name = "Koncert", Place = "Łódź", Price = 50, Available = Seats, Poster = "p.svg" };
+        var ev = new Event
+        {
+            Name = "Koncert", StartsAt = DateTime.UtcNow.AddDays(30), Place = "Łódź",
+            Price = 50, Available = Seats, Poster = "p.svg"
+        };
         db.Events.Add(ev);
         await db.SaveChangesAsync();
         _eventId = ev.Id;
@@ -79,12 +83,32 @@ public class OrderServiceTests : IAsyncLifetime
         {
             var ticket = await _service.FindTicketAsync($" {order.Number.ToLowerInvariant()} ");
             Assert.Equal("Koncert", ticket!.EventName);
-            Assert.False(ticket.Used);
+            Assert.Equal(TicketStatus.Active, ticket.Status);
         }
 
         _registry.Used.Add(order.Number);
-        Assert.True((await _service.FindTicketAsync(order.Number))!.Used);
+        Assert.Equal(TicketStatus.Used, (await _service.FindTicketAsync(order.Number))!.Status);
         Assert.Null(await _service.FindTicketAsync("TH-AAAAA-AAAAA"));
+    }
+
+    [Fact]
+    public async Task Po_wydarzeniu_bilet_wygasa_i_nie_mozna_kupic_nowego()
+    {
+        var unused = await _service.BuyAsync(_eventId, "ola@example.com");
+        var used = await _service.BuyAsync(_eventId, "ola@example.com");
+        _registry.Used.Add(used.Number);
+
+        await using (var db = _database.Primary())
+        {
+            var ev = db.Events.Single();
+            ev.StartsAt = DateTime.UtcNow - Event.TicketValidity - TimeSpan.FromMinutes(1);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(TicketStatus.Terminated, (await _service.FindTicketAsync(unused.Number))!.Status);
+        Assert.Equal(TicketStatus.Used, (await _service.FindTicketAsync(used.Number))!.Status);
+        await Assert.ThrowsAsync<EventTerminatedException>(() => _service.BuyAsync(_eventId, "ola@example.com"));
+        await AssertStateAsync(available: Seats - 2, sold: 2);
     }
 
     [Fact]

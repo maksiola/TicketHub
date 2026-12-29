@@ -7,7 +7,7 @@ namespace TicketHub.Api.Repositories;
 
 /// <summary>Wiersz listy w panelu administratora. Seats = wolne + sprzedane.</summary>
 public record AdminEventRow(int Id, string Name, DateTime StartsAt, string Place, decimal Price,
-    int Seats, int Sold, int Available);
+    int Seats, int Sold, int Available, EventStatus Status);
 
 /// <summary>Wszystkie zapytania do tabeli Events.</summary>
 public class EventRepository
@@ -38,7 +38,8 @@ public class EventRepository
             .Select(e => new { Event = e, Sold = db.Orders.Count(o => o.EventId == e.Id) })
             .ToListAsync();
         return rows.Select(r => new AdminEventRow(r.Event.Id, r.Event.Name, r.Event.StartsAt, r.Event.Place,
-            r.Event.Price, r.Event.Available + r.Sold, r.Sold, r.Event.Available)).ToList();
+            r.Event.Price, r.Event.Available + r.Sold, r.Sold, r.Event.Available,
+            r.Event.Status)).ToList();
     }
 
     public async Task AddAsync(TicketHubDbContext db, Event ev)

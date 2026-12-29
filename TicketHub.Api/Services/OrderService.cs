@@ -8,8 +8,10 @@ public class EventNotFoundException : Exception;
 
 public class SoldOutException : Exception;
 
+public class EventTerminatedException : Exception;
+
 /// <summary>To, co kupujący widzi w zakładce „Sprawdź bilet”. Celowo bez adresu e-mail.</summary>
-public record TicketInfo(string OrderNumber, string EventName, DateTime StartsAt, string Place, bool Used);
+public record TicketInfo(string OrderNumber, string EventName, DateTime StartsAt, string Place, TicketStatus Status);
 
 /// <summary>Najważniejsza klasa: zakup biletu od początku do końca.</summary>
 public class OrderService(
@@ -29,6 +31,7 @@ public class OrderService(
         // 1. Zajmij miejsce.
         var seatTaken = await events.TakeSeatAsync(db, eventId);
         var ev = await events.FindAsync(db, eventId) ?? throw new EventNotFoundException();
+        if (ev.Status == EventStatus.Terminated) throw new EventTerminatedException();
         if (!seatTaken) throw new SoldOutException();
 
         // 2. Zapisz zamówienie w RDS.
@@ -56,7 +59,11 @@ public class OrderService(
         if (order is null) return null;
 
         var ev = await events.FindAsync(db, order.EventId);
-        var used = await registry.IsUsedAsync(order.Number);
-        return new TicketInfo(order.Number, ev!.Name, ev.StartsAt, ev.Place, used);
+
+        // Użyty ma pierwszeństwo: po koncercie dalej widać, że ktoś na ten bilet wszedł.
+        var status = await registry.IsUsedAsync(order.Number) ? TicketStatus.Used
+            : ev!.Status == EventStatus.Terminated ? TicketStatus.Terminated
+            : TicketStatus.Active;
+        return new TicketInfo(order.Number, ev!.Name, ev.StartsAt, ev.Place, status);
     }
 }

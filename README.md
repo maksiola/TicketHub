@@ -51,10 +51,17 @@ wejście: API Gateway -> TicketCheckHandler -> DynamoDB
 |---|---|
 | `GET /events` | lista wydarzeń |
 | `POST /orders` | rezerwacja: `{"eventId": 1, "email": "..."}`, zwraca kod biletu |
-| `GET /orders/{kod}` | zakładka „Sprawdź bilet”: wydarzenie, data, miejsce, czy użyty |
+| `GET /orders/{kod}` | zakładka „Sprawdź bilet”: wydarzenie, data, miejsce, status |
 
 Nie ma kont użytkowników. Kupujący podaje e-mail, a dostaje kod, np. `TH-7K4MP-92QXA`.
 Wiadomość do kupującego jest na niby: komunikat pokazuje tylko frontend.
+
+Statusy liczą się same z daty wydarzenia, nie ma ich w bazie:
+
+- bilet: `Active` (ważny), `Used` (ktoś wszedł), `Terminated` (niewykorzystany, po wydarzeniu)
+- wydarzenie: `Active` albo `Terminated` (nie można już kupić biletu)
+
+Bilet jest ważny do 12 godzin po rozpoczęciu wydarzenia (`TicketValidity` w `Models/Event.cs`).
 
 Bilet sprawdza się na dwa sposoby:
 

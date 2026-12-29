@@ -40,6 +40,10 @@ public class OrderController(OrderService orderService) : ControllerBase
         {
             return NotFound(new { message = "Nie ma takiego wydarzenia" });
         }
+        catch (EventTerminatedException)
+        {
+            return Conflict(new { message = "Wydarzenie już się odbyło" });
+        }
         catch (SoldOutException)
         {
             return Conflict(new { message = "Bilety wyprzedane" });
